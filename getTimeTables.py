@@ -4,9 +4,12 @@
 
 import urllib2, ast
 import functools
+import xml.etree.ElementTree as ET
+nodePositions = {}
 
+OSMFACT = .8
 def getPossiblePaths(pointArray):
-	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=3&annotations=duration" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0])).read())
+	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=3&annotations=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0])).read())
 
 def getPathEstimates(fromP,toP):
 	result = getPossiblePaths([fromP,toP]);
@@ -17,6 +20,20 @@ def getPathEstimates(fromP,toP):
 		if float(route["duration"]) < duration or duration == -1:
 			duration = float(route["duration"]);
 			optRoute = route;
+			
+	
+	
+	#route["legs"]["annotation"]["positions"] = []
+	for i in route["legs"][0]["annotation"]["nodes"]:
+		if	(i not in nodePositions.keys()):
+			nodePositions.update({i:"Hello"});
+	#		xmlN = urllib2.urlopen("http://api.openstreetmap.org/api/0.6/node/" + str(i)).read()
+	#		root = ET.fromstring(xmlN)
+	#		nodePositions.update({i:[float(root[0].attrib["lat"]),float(root[0].attrib["lon"])]})
+			
+	#for i in len(route["legs"][0]["annotation"]["nodes"]-1):
+		
+	#	route["legs"][0]["annotation"]["positions"].append([nodePositions[i][0]+nodePositions[i+1][0]/2,nodePositions[i][1]+nodePositions[i+1][1]/2 ])
 	return {'optimalRoute':route,'allRoutes':result["routes"]}
 		
 def getCostMatrices(allN):
@@ -96,25 +113,34 @@ class Route(Handler):
 	time = int
 	
 	example URLs:
-	"http://127.0.0.1:8000/route?startN=[30.459568,-81.650284]&destN=[30.459568,-81.650284]|[30.483595,-81.603980]|[30.440411,-81.601239]|[30.418306, -81.598371]&time=8"
+	"http://127.0.0.1:8000/route?startN=[30.459568,-81.650284]&destN=[30.459568,-81.650284]|[30.483595,-81.603980]|[30.440411,-81.601239]|[30.418306, -81.598371]&time=8&annotations=true"
 	
 """
 class TSP(Handler):
 	def get(self, name="World"):
 		startN = ast.literal_eval(self.request.args.get("startN"));
 		destinations = [ast.literal_eval(i) for i in self.request.args.get("destN").split("|")];
-		
 		time = int(self.request.args.get("time"));
 		return {"message":"Debugging", "destinations":destinations,"warehouse":startN,"calculations":TSPConstaintSolver(startN,destinations)}
+	
+	
+class RouteTD(Handler):
+	def get(self, name="World"):
+		startN = ast.literal_eval(self.request.args.get("startN"));
+		destinations = ast.literal_eval(self.request.args.get("destN"));
+		time = int(self.request.args.get("time"));
+		return {"message":"Debugging", "destinations":destinations,"warehouse":startN,"calculations":getPathEstimates(startN,destinations)}
 
 class app(WSGI):
 	
     headers = [("Access-Control-Allow-Origin", "*")]
     routes = [
-        ("/", Hello()),
         ("/route", Route()),
         ("/api/route", Route()),
         ("/TSP", TSP()),
+        ("/api/TSP", TSP()),
+        ("/TSPTD", RouteTD()),
+        ("/api/TSPTD", RouteTD()),
         ("/([\w]+)", Hello())
     ]
 
