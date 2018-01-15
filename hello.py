@@ -1,11 +1,32 @@
+import urllib2, ast, pickle
+import functools
+import sys
 import xml.etree.ElementTree
-e = xml.etree.ElementTree.parse('map1.xml').getroot()
+nodePositions = {}
+#for i in route["legs"][0]["annotation"]["nodes"]:
+#	if	(i not in nodePositions.keys()):
+#		nodePositions.update({i:"Hello"});
+#		xmlN = urllib2.urlopen("http://api.openstreetmap.org/api/0.6/node/" + str(i)).read()
+#		root = ET.fromstring(xmlN)
+#		nodePositions.update({i:[float(root[0].attrib["lat"]),float(root[0].attrib["lon"]),[0 for x in range(96)]]})#lat,lon,p[96]
+try:
+	pickle.load( open( "florida.grf", "rb" ) )
+	print("Florida Graph Loaded")
+except:
+	print("File could not be found")
+
+
+e = xml.etree.ElementTree.parse('/home/josh/Downloads/florida-latest.osm').getroot()
 mapTuple = []
 for atype in e.findall('node'):
     #print("Node", atype.get('id'), atype.get('lat'),atype.get('lon'),atype[0].get("v"))
-	mapTuple.append({atype.get('id'): [atype.get('lat'),atype.get('lon')]})
+	nodePositions.update({atype.get('id'): [atype.get('lat'),atype.get('lon'),[1 for x in range(96)]]})
 #print(mapTuple)
+print("Saving")
+pickle.dump( nodePositions,open( "florida.grf", "wb" ) )
+print("Florida Graph Saved")
 
+sys.exit(0)
 pathsTuple = []
 links = {}
 for way in e.findall("way"):

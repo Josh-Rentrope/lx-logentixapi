@@ -2,17 +2,23 @@
 #curl 'http://osrm.logentix.com:5000/route/v1/driving/-81.596794,28.279584;-81.280008,28.770220?alternatives=3&annotations=duration'
 #curl 'http://osrm.logentix.com:5000/route/v1/driving/-82.718658,27.656992;-81.650284,30.459568?alternatives=3&annotations=duration'
 
-import urllib2, ast
+import urllib2, ast, pickle
 import functools
 import xml.etree.ElementTree as ET
-nodePositions = {}
-
+#nodePositions = {}
+#try:
+#nodePositions = pickle.load( open( "florida.grf", "rb" ) )
+#print("Florida Graph Loaded")
+#except:
+#nodePositions.update(dict(nodePositions)) 
+#print(nodePositions)
+#print("Potential Optimization of " + str(len(nodePositions.keys())) + " Nodes")
 OSMFACT = .8
-def getPossiblePaths(pointArray):
-	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=3&annotations=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0])).read())
+def getPossiblePaths(pointArray, alterN = 3):
+	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&annotations=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN)).read())
 
-def getPathEstimates(fromP,toP):
-	result = getPossiblePaths([fromP,toP]);
+def getPathEstimates(fromP,toP,alterN = 3):
+	result = getPossiblePaths([fromP,toP],alterN);
 	#print(result)
 	optRoute = None
 	duration = -1
@@ -23,26 +29,32 @@ def getPathEstimates(fromP,toP):
 			
 	
 	
-	#route["legs"]["annotation"]["positions"] = []
-	for i in route["legs"][0]["annotation"]["nodes"]:
-		if	(i not in nodePositions.keys()):
-			nodePositions.update({i:"Hello"});
+	#route["legs"][0]["annotation"]["positions"] = []
+	#for i in route["legs"][0]["annotation"]["nodes"]:
+	#	if	(i not in nodePositions.keys()):
 	#		xmlN = urllib2.urlopen("http://api.openstreetmap.org/api/0.6/node/" + str(i)).read()
 	#		root = ET.fromstring(xmlN)
-	#		nodePositions.update({i:[float(root[0].attrib["lat"]),float(root[0].attrib["lon"])]})
-			
-	#for i in len(route["legs"][0]["annotation"]["nodes"]-1):
-		
-	#	route["legs"][0]["annotation"]["positions"].append([nodePositions[i][0]+nodePositions[i+1][0]/2,nodePositions[i][1]+nodePositions[i+1][1]/2 ])
+	#		nodePositions.update({i:[float(root[0].attrib["lat"]),float(root[0].attrib["lon"]),[1 for x in range(96)]]})
+	#print(route["legs"][0]["annotation"]["nodes"])
+	#print(len(route["legs"][0]["annotation"]["nodes"])-1)
+	#for i in range(len(route["legs"][0]["annotation"]["nodes"])-1):	
+		#print(i)
+		#if((route["legs"][0]["annotation"]["nodes"][i]) in nodePositions.keys()):
+			#print(nodePositions[str(route["legs"][0]["annotation"]["nodes"][i])])
+		#route["legs"][0]["annotation"]["positions"].append([
+		#	(float(nodePositions[str(route["legs"][0]["annotation"]["nodes"][0][i])][0])+float(nodePositions[str(route["legs"][0]["annotation"]["nodes"][0][i+1])][0]))/2,
+		#	(float(nodePositions[str(route["legs"][0]["annotation"]["nodes"][0][i])][1])+float(nodePositions[str(route["legs"][0]["annotation"]["nodes"][0][i+1])][1]))/2 ])
+		#print(i)
 	return {'optimalRoute':route,'allRoutes':result["routes"]}
 		
 def getCostMatrices(allN):
 	retArray = []
 	currentNode = []
+	#print(len(allN))
 	for i in allN:
 		currentNode = []
 		for j in allN:
-			currentNode.append(getPathEstimates(i,j))
+			currentNode.append(getPathEstimates(i,j,0))
 		retArray.append(currentNode)
 	return retArray
 
@@ -57,7 +69,7 @@ def compare(item1, item2):
 #sorted(lst, key=functools.cmp_to_key(compare))
 
 
-def recursiveHelper(currentNode, choices,allN, cM, currentPath = [],currentDeltaT = 0):
+def recursiveHelper(currentNode, choices,allN, cM,fullLoop = True, currentPath = [],currentDeltaT = 0):
 	#print(currentNode)	
 	if(currentPath == []):
 		currentPath = [[[],choices,currentDeltaT]]
@@ -70,7 +82,7 @@ def recursiveHelper(currentNode, choices,allN, cM, currentPath = [],currentDelta
 	while(True):
 		if(len(retArray) == 2):
 			break
-		if(len(currentChoice[1])==0 and currentChoice[0][-1] == 0):
+		if(len(currentChoice[1])==0 and (currentChoice[0][-1] == 0 and fullLoop or not fullLoop )):
 			retArray.append(currentChoice);
 		for i in currentChoice[1]:
 			if cM[currentNode][i]["optimalRoute"]["weight"]!=0 and cM[currentNode][i]["optimalRoute"]["distance"]!=0:
@@ -85,9 +97,18 @@ def recursiveHelper(currentNode, choices,allN, cM, currentPath = [],currentDelta
 def TSPConstaintSolver(startN,destinations):
 	allN = destinations
 	allN.append(startN)
+	#allN.insert(0,startN)
 	cM = getCostMatrices(allN)
 	result = recursiveHelper(len(allN)-1,range(0,len(allN)-1),allN,cM)
 	return {"cM":cM,"order":result[0][0],"order_duration":result[0][2],"altorder":result[1],"altorder_duration":result[1][2]}
+	
+def TDRouteGenerator(startN,destinations):
+	allN = destinations
+	allN.append(startN)
+	#allN.insert(0,startN)
+	cM = getCostMatrices(allN)
+	result = recursiveHelper(len(allN)-1,range(0,len(allN)-1),allN,cM, False)
+	return {"cM":cM, "order":result[0][0],"order_duration":result[0][2],"altorder":result[1],"altorder_duration":result[1][2]}
 	
 
 #APP GOES HERE
@@ -127,9 +148,9 @@ class TSP(Handler):
 class RouteTD(Handler):
 	def get(self, name="World"):
 		startN = ast.literal_eval(self.request.args.get("startN"));
-		destinations = ast.literal_eval(self.request.args.get("destN"));
+		destinations = [ast.literal_eval(i) for i in self.request.args.get("destN").split("|")];
 		time = int(self.request.args.get("time"));
-		return {"message":"Debugging", "destinations":destinations,"warehouse":startN,"calculations":getPathEstimates(startN,destinations)}
+		return {"message":"Debugging", "destinations":destinations,"warehouse":startN,"calculations":TDRouteGenerator(startN,destinations)}
 
 class app(WSGI):
 	

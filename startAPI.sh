@@ -1,1 +1,1 @@
-gunicorn getTimeTables:app
+gunicorn getTimeTables:app --timeout 180
