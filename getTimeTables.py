@@ -15,7 +15,7 @@ import xml.etree.ElementTree as ET
 #print("Potential Optimization of " + str(len(nodePositions.keys())) + " Nodes")
 OSMFACT = .8
 def getPossiblePaths(pointArray, alterN = 3):
-	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&annotations=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN)).read())
+	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&steps=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN)).read())
 
 def getPathEstimates(fromP,toP,alterN = 3):
 	result = getPossiblePaths([fromP,toP],alterN);
