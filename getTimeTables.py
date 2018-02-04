@@ -2,7 +2,7 @@
 #curl 'http://osrm.logentix.com:5000/route/v1/driving/-81.596794,28.279584;-81.280008,28.770220?alternatives=3&annotations=duration'
 #curl 'http://osrm.logentix.com:5000/route/v1/driving/-82.718658,27.656992;-81.650284,30.459568?alternatives=3&annotations=duration'
 
-import urllib2, ast, pickle
+import urllib2, ast, pickle, json
 import functools
 import xml.etree.ElementTree as ET
 #nodePositions = {}
@@ -15,7 +15,14 @@ import xml.etree.ElementTree as ET
 #print("Potential Optimization of " + str(len(nodePositions.keys())) + " Nodes")
 OSMFACT = .8
 def getPossiblePaths(pointArray, alterN = 3):
-	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&steps=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN)).read())
+	retDict = {}
+	#print(("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&steps=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN)))
+	retDict = json.loads(urllib2.urlopen(("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&steps=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN))).read())
+		
+	return retDict
+
+#def getPossiblePaths(pointArray, alterN = 3):
+#	return ast.literal_eval(urllib2.urlopen("http://osrm.logentix.com:5000/route/v1/driving/%s,%s;%s,%s?alternatives=%s&steps=true" % (pointArray[0][1],pointArray[0][0],pointArray[1][1],pointArray[1][0],alterN)).read())
 
 def getPathEstimates(fromP,toP,alterN = 3):
 	result = getPossiblePaths([fromP,toP],alterN);
@@ -50,11 +57,13 @@ def getPathEstimates(fromP,toP,alterN = 3):
 def getCostMatrices(allN):
 	retArray = []
 	currentNode = []
+	
 	#print(len(allN))
 	for i in allN:
 		currentNode = []
 		for j in allN:
 			currentNode.append(getPathEstimates(i,j,0))
+		
 		retArray.append(currentNode)
 	return retArray
 
@@ -98,7 +107,9 @@ def TSPConstaintSolver(startN,destinations):
 	allN = destinations
 	allN.append(startN)
 	#allN.insert(0,startN)
+	
 	cM = getCostMatrices(allN)
+	
 	result = recursiveHelper(len(allN)-1,range(0,len(allN)-1),allN,cM)
 	return {"cM":cM,"order":result[0][0],"order_duration":result[0][2],"altorder":result[1],"altorder_duration":result[1][2]}
 	
@@ -107,6 +118,7 @@ def TDRouteGenerator(startN,destinations):
 	allN.append(startN)
 	#allN.insert(0,startN)
 	cM = getCostMatrices(allN)
+	
 	result = recursiveHelper(len(allN)-1,range(0,len(allN)-1),allN,cM, False)
 	return {"cM":cM, "order":result[0][0],"order_duration":result[0][2],"altorder":result[1],"altorder_duration":result[1][2]}
 	
@@ -142,6 +154,7 @@ class TSP(Handler):
 		startN = ast.literal_eval(self.request.args.get("startN"));
 		destinations = [ast.literal_eval(i) for i in self.request.args.get("destN").split("|")];
 		time = int(self.request.args.get("time"));
+		#print("Entering");
 		return {"message":"Debugging", "destinations":destinations,"warehouse":startN,"calculations":TSPConstaintSolver(startN,destinations)}
 	
 	
@@ -150,7 +163,7 @@ class RouteTD(Handler):
 		startN = ast.literal_eval(self.request.args.get("startN"));
 		destinations = [ast.literal_eval(i) for i in self.request.args.get("destN").split("|")];
 		time = int(self.request.args.get("time"));
-		return {"message":"Debugging", "destinations":destinations,"warehouse":startN,"calculations":TDRouteGenerator(startN,destinations)}
+		return {"destinations":destinations,"warehouse":startN,"calculations":TDRouteGenerator(startN,destinations)}
 
 class app(WSGI):
 	
